@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FatecStore BI — Documentação do Projeto</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2933; line-height: 1.55; font-size: 11pt; margin: 0;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .band { background: #4527a0; color: #fff; padding: 22px 24px; border-radius: 6px; }
+  .band h1 { margin: 0; font-size: 22pt; }
+  .band p { margin: 6px 0 0; font-size: 11.5pt; color: #d1c4e9; }
+  h2 { color: #4527a0; border-bottom: 2px solid #b39ddb; padding-bottom: 4px; margin-top: 24px; font-size: 15pt; }
+  h3 { color: #5e35b1; font-size: 12.5pt; margin-top: 14px; margin-bottom: 2px; }
+  p { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 9.5pt; }
+  th { background: #4527a0; color: #fff; text-align: left; padding: 7px 9px; }
+  td { border: 1px solid #d7dde2; padding: 6px 9px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f3fb; }
+  .callout { background: #ede7f6; border-left: 4px solid #7e57c2; padding: 10px 14px; margin: 12px 0; border-radius: 4px; }
+  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 9.5pt; color: #311b92; }
+  pre { background: #f6f5fb; border: 1px solid #ddd6f3; border-radius: 5px; padding: 10px 12px; font-family: Consolas, monospace;
+        font-size: 9pt; color: #1a1a2e; overflow-x: auto; white-space: pre-wrap; }
+  ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 3px 0; }
+  .muted { color: #6b7785; font-size: 9.5pt; }
+  .step { background: #f5f3fb; border-radius: 5px; padding: 6px 12px; margin: 6px 0; }
+</style>
+</head>
+<body>
+  <div class="band">
+    <h1>FatecStore BI — Documentação do Projeto</h1>
+    <p>Como o projeto foi construído, do dado cru ao dashboard • Projeto Integrador FATEC</p>
+  </div>
+
+  <h2>1. Visão geral</h2>
+  <p>O <strong>FatecStore</strong> é uma rede de varejo <em>omnichannel</em> (loja física, e-commerce, app e marketplace).
+  O projeto transforma o banco <strong>transacional (OLTP)</strong> dessa loja em um modelo <strong>analítico (Star Schema)</strong>,
+  por meio de uma arquitetura <strong>Medallion</strong>, e entrega <strong>insights de negócio</strong> em um dashboard no Power BI.</p>
+
+  <h2>2. Stack tecnológica</h2>
+  <table>
+    <tr><th>Etapa</th><th>Ferramenta / Tecnologia</th></tr>
+    <tr><td>Banco de dados (nuvem)</td><td>Azure SQL Database — Serverless (oferta gratuita)</td></tr>
+    <tr><td>Modelagem &amp; ETL</td><td>T-SQL (DDL + Stored Procedures)</td></tr>
+    <tr><td>Cliente SQL</td><td>DBeaver</td></tr>
+    <tr><td>Visualização</td><td>Power BI Desktop + DAX</td></tr>
+    <tr><td>Arquitetura</td><td>Medallion (Bronze / Silver / Gold)</td></tr>
+  </table>
+
+  <h2>3. Arquitetura</h2>
+  <pre>[ source ]  ->  [ bronze ]  ->  [ silver ]  ->  [ gold ]  ->  Power BI
+ OLTP cru       landing 1:1      limpo/           Star Schema   Dashboard
+ (simulado)     + metadados      padronizado      (dim + fato)  + DAX</pre>
+  <p>Tudo num único banco <code>fatecstore</code>, separado por <strong>schemas</strong>. O ETL roda por stored procedures,
+  orquestradas por <code>sp_run_etl</code>.</p>
+
+  <h2>4. Modelo de dados</h2>
+  <h3>4.1 Origem — schema <code>source</code> (OLTP normalizado)</h3>
+  <table>
+    <tr><th>Tabela</th><th>Descrição</th></tr>
+    <tr><td>categorias, fornecedores</td><td>Tabelas de apoio do catálogo</td></tr>
+    <tr><td>produtos</td><td>Catálogo (preço de custo/venda, categoria, fornecedor)</td></tr>
+    <tr><td>clientes</td><td>Cadastro (cidade, estado, região, segmento)</td></tr>
+    <tr><td>canais, formas_pagamento, promocoes</td><td>Domínios de venda</td></tr>
+    <tr><td>pedidos</td><td>Cabeçalho do pedido (cliente, canal, pagamento, promoção, status)</td></tr>
+    <tr><td>itens_pedido</td><td>Itens do pedido (produto, quantidade, preço, desconto)</td></tr>
+    <tr><td>movimentacao_estoque</td><td>Snapshot mensal de estoque por produto</td></tr>
+  </table>
+
+  <h3>4.2 Gold — Star Schema (com Surrogate Keys)</h3>
+  <table>
+    <tr><th>Tipo</th><th>Tabela</th><th>Grão / Conteúdo</th></tr>
+    <tr><td>Dimensão</td><td>dim_data</td><td>Calendário (ano, trimestre, mês, dia da semana, fim de semana)</td></tr>
+    <tr><td>Dimensão</td><td>dim_cliente</td><td>Cliente (cidade, estado, região, segmento)</td></tr>
+    <tr><td>Dimensão</td><td>dim_produto</td><td>Produto (categoria, departamento, fornecedor, margem unitária)</td></tr>
+    <tr><td>Dimensão</td><td>dim_canal</td><td>Canal de venda</td></tr>
+    <tr><td>Dimensão</td><td>dim_forma_pagamento</td><td>Forma de pagamento</td></tr>
+    <tr><td>Dimensão</td><td>dim_promocao</td><td>Promoção (inclui "Sem promoção")</td></tr>
+    <tr><td><strong>Fato</strong></td><td><strong>fato_vendas</strong></td><td>1 linha por item de pedido (quantidade, valores, custo, margem)</td></tr>
+    <tr><td><strong>Fato</strong></td><td><strong>fato_estoque</strong></td><td>1 linha por produto × mês (saldo, entradas, saídas)</td></tr>
+  </table>
+  <p>Todas as dimensões têm Surrogate Key <code>sk_*</code> (<code>IDENTITY</code>). Os fatos referenciam essas SKs.</p>
+
+  <h2>5. Pipeline ETL (5 stored procedures)</h2>
+  <table>
+    <tr><th>Procedure</th><th>O que faz</th></tr>
+    <tr><td><code>sp_load_bronze</code></td><td>Copia a origem 1:1 para o schema bronze e adiciona metadados.</td></tr>
+    <tr><td><code>sp_load_silver</code></td><td>Limpa e padroniza (nulos, TRIM, dedup) e calcula valores (bruto, líquido, margem).</td></tr>
+    <tr><td><code>sp_load_dimensoes</code></td><td>Carrega as 6 dimensões do gold com surrogate keys.</td></tr>
+    <tr><td><code>sp_load_fatos</code></td><td>Carrega <code>fato_vendas</code> e <code>fato_estoque</code> resolvendo as SKs por join.</td></tr>
+    <tr><td><code>sp_run_etl</code></td><td>Orquestrador: executa as quatro na ordem correta.</td></tr>
+  </table>
+  <div class="callout">Todo o ETL é <strong>idempotente</strong>: <code>sp_run_etl</code> pode ser reexecutado a qualquer momento (usa <code>TRUNCATE</code>/<code>DELETE</code> + <code>INSERT</code> e <code>CREATE OR ALTER</code>), sempre chegando ao mesmo resultado.</div>
+
+  <h2>6. Geração dos dados simulados</h2>
+  <p>Os dados são gerados por SQL no schema <code>source</code>, com <strong>~17,8 mil pedidos</strong>, <strong>~53 mil itens</strong>,
+  800 clientes e 150 produtos, ao longo de 2,5 anos (2024–2026).</p>
+  <ul>
+    <li><strong>Sazonalidade:</strong> fatores por mês (picos em Nov/Dez, baixa em Jan/Fev).</li>
+    <li><strong>Ruptura de estoque:</strong> saldo médio menor em Nov/Dez (efeito da alta temporada).</li>
+    <li><strong>Determinístico:</strong> usa <code>HASHBYTES('MD5', chave)</code> em vez de aleatoriedade — mesmos números em qualquer máquina.</li>
+  </ul>
+
+  <h2>7. Power BI</h2>
+  <h3>7.1 Conexão</h3>
+  <p>Conector <strong>SQL Server database</strong> → servidor <code>fatecstore-sql.database.windows.net</code>, banco <code>fatecstore</code>,
+  autenticação <em>Banco de dados</em> (login <code>fatecadmin</code>), modo <strong>Importar</strong>. Importadas apenas as 8 tabelas do schema <code>gold</code>.</p>
+
+  <h3>7.2 Modelo (relações)</h3>
+  <p>Modelo estrela com 8 relações <em>1-para-muitos</em> (dimensão → fato) pelas surrogate keys. A <code>dim_data</code> foi marcada como tabela de datas.</p>
+
+  <h3>7.3 Medidas DAX</h3>
+  <table>
+    <tr><th>Medida</th><th>Fórmula (essência)</th></tr>
+    <tr><td>Receita Líquida</td><td><code>CALCULATE(SUM(valor_liquido), status="Concluído")</code></td></tr>
+    <tr><td>Receita Bruta</td><td><code>CALCULATE(SUM(valor_bruto), status="Concluído")</code></td></tr>
+    <tr><td>Custo Total</td><td><code>CALCULATE(SUM(custo_total), status="Concluído")</code></td></tr>
+    <tr><td>Margem Total</td><td><code>[Receita Líquida] - [Custo Total]</code></td></tr>
+    <tr><td>Margem %</td><td><code>DIVIDE([Margem Total], [Receita Líquida])</code></td></tr>
+    <tr><td>Qtd Vendida</td><td><code>CALCULATE(SUM(quantidade), status="Concluído")</code></td></tr>
+    <tr><td>Nº Pedidos</td><td><code>CALCULATE(DISTINCTCOUNT(id_pedido), status="Concluído")</code></td></tr>
+    <tr><td>Ticket Médio</td><td><code>DIVIDE([Receita Líquida], [Nº Pedidos])</code></td></tr>
+    <tr><td>Receita Ano Anterior</td><td><code>CALCULATE([Receita Líquida], SAMEPERIODLASTYEAR(dim_data[data_completa]))</code></td></tr>
+    <tr><td>Crescimento YoY %</td><td><code>DIVIDE([Receita Líquida]-[Receita Ano Anterior], [Receita Ano Anterior])</code></td></tr>
+    <tr><td>Saldo Médio Estoque</td><td><code>AVERAGE(fato_estoque[saldo_estoque])</code></td></tr>
+  </table>
+
+  <h3>7.4 Páginas e insights</h3>
+  <table>
+    <tr><th>Página</th><th>Visuais</th><th>Insight</th></tr>
+    <tr><td>Visão Geral</td><td>4 KPIs, linha de receita por mês, barras por categoria, rosca por canal</td><td>Sazonalidade, curva ABC e equilíbrio de canais</td></tr>
+    <tr><td>Estoque &amp; Sazonalidade</td><td>Colunas (vendas) + linha (estoque) por mês</td><td><strong>Ruptura de estoque recorrente em Nov/Dez</strong></td></tr>
+    <tr><td>Clientes &amp; Regiões</td><td>Barras por região, rosca por segmento, top 10 clientes</td><td>Concentração no Sudeste e clientes mais valiosos</td></tr>
+  </table>
+
+  <h2>8. Como reproduzir do zero</h2>
+  <ol>
+    <li class="step">Provisionar um <strong>Azure SQL Database</strong> (Serverless, oferta grátis); banco <code>fatecstore</code>; liberar o IP no firewall.</li>
+    <li class="step">Conectar o <strong>DBeaver</strong> ao banco (login SQL, <code>encrypt=true</code>, <code>trustServerCertificate=true</code>).</li>
+    <li class="step">Rodar os scripts da pasta <code>sql/entrega/</code> nesta ordem: <code>1_estrutura.sql</code> → <code>2_importar_dados.sql</code> → <code>3_executar_etl.sql</code>.</li>
+    <li class="step">Rodar <code>4_verificar.sql</code> e confirmar que todos os status estão <strong>OK</strong>.</li>
+    <li class="step">No <strong>Power BI Desktop</strong>, conectar ao schema <code>gold</code>, conferir as relações, criar as medidas DAX e os visuais.</li>
+  </ol>
+  <div class="callout">Os scripts são idempotentes e os dados determinísticos: qualquer integrante do grupo que seguir esses passos obtém <strong>exatamente os mesmos números</strong>.</div>
+
+  <h2>9. Entregáveis</h2>
+  <ul>
+    <li><strong>Diagrama Dimensional</strong> (PNG do modelo estrela).</li>
+    <li><strong>Arquivo <code>.PBIX</code></strong> — <code>DashBoard_FatecStore.pbix</code> com 3 páginas e 11 medidas DAX.</li>
+    <li><strong>Scripts SQL</strong> versionados em <code>sql/entrega/</code> (estrutura, dados, ETL, verificação) + <code>LEIA-ME</code>.</li>
+    <li>Esta documentação + Roteiro de Apresentação + Decisões Técnicas.</li>
+  </ul>
+
+  <h2>10. Possíveis evoluções</h2>
+  <ul>
+    <li>Análise RFM completa (recência, frequência, valor) por cliente.</li>
+    <li>Mapa geográfico de receita por estado.</li>
+    <li>Automação do ETL com Azure Data Factory ou um job agendado.</li>
+    <li>Histórico de dimensões (SCD Tipo 2).</li>
+  </ul>
+
+  <p class="muted">FatecStore BI — Documentação do Projeto. Gerado para o Projeto Integrador da FATEC.</p>
+</body>
+</html>

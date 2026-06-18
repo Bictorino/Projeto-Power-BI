@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FatecStore BI — Roteiro de Apresentação</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2933; line-height: 1.55; font-size: 11pt; margin: 0;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .band { background: #0d47a1; color: #fff; padding: 22px 24px; border-radius: 6px; }
+  .band h1 { margin: 0; font-size: 22pt; }
+  .band p { margin: 6px 0 0; font-size: 11.5pt; color: #bbdefb; }
+  h2 { color: #1565c0; border-bottom: 2px solid #90caf9; padding-bottom: 4px; margin-top: 24px; font-size: 15pt; }
+  p { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 10pt; }
+  th { background: #1565c0; color: #fff; text-align: left; padding: 7px 9px; }
+  td { border: 1px solid #d7dde2; padding: 6px 9px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f2f6fc; }
+  .slide { border: 1px solid #d7dde2; border-left: 5px solid #1976d2; border-radius: 5px; padding: 12px 16px; margin: 12px 0; background: #fafcff; }
+  .slide h3 { margin: 0 0 6px; color: #0d47a1; font-size: 13pt; }
+  .tag { display: inline-block; background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; border-radius: 10px; padding: 1px 9px; font-size: 9pt; font-weight: 600; margin-left: 6px; }
+  .show { margin: 4px 0; }
+  .say { background: #fff8e1; border-left: 3px solid #ffb300; padding: 7px 11px; margin: 6px 0; border-radius: 3px; }
+  .say b { color: #8d6e00; }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 3px 0; }
+  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 9.5pt; color: #0d3b66; }
+  .muted { color: #6b7785; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+  <div class="band">
+    <h1>FatecStore BI — Roteiro de Apresentação</h1>
+    <p>Guia slide a slide para o grupo • Duração-alvo: ~10 a 12 minutos</p>
+  </div>
+
+  <p>Este roteiro orquestra a apresentação. Cada bloco traz <strong>o que mostrar</strong>, <strong>o que falar</strong>
+  (fala pronta, é só adaptar com suas palavras) e o <strong>tempo</strong> sugerido. A coluna "Responsável" é apenas uma
+  sugestão de divisão para um grupo de 3–4 pessoas.</p>
+
+  <h2>Divisão sugerida</h2>
+  <table>
+    <tr><th>Bloco</th><th>Tema</th><th>Responsável</th><th>Tempo</th></tr>
+    <tr><td>1–2</td><td>Abertura + problema de negócio</td><td>Integrante A</td><td>~1,5 min</td></tr>
+    <tr><td>3–4</td><td>Arquitetura + modelo dimensional</td><td>Integrante B</td><td>~3 min</td></tr>
+    <tr><td>5–7</td><td>Dashboard e insights</td><td>Integrante C</td><td>~4,5 min</td></tr>
+    <tr><td>8–9</td><td>Decisões técnicas + encerramento</td><td>Integrante D</td><td>~1,5 min</td></tr>
+  </table>
+
+  <h2>Roteiro slide a slide</h2>
+
+  <div class="slide">
+    <h3>Slide 1 — Abertura <span class="tag">30s</span></h3>
+    <p class="show"><b>Mostrar:</b> capa com o nome do projeto e os integrantes.</p>
+    <div class="say"><b>Falar:</b> "Boa noite. Nosso projeto é o <b>FatecStore</b>, uma rede de varejo omnichannel. O desafio foi transformar o banco transacional dessa loja em um modelo analítico e extrair insights de negócio no Power BI."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 2 — O problema de negócio <span class="tag">1 min</span></h3>
+    <p class="show"><b>Mostrar:</b> bullets do problema.</p>
+    <div class="say"><b>Falar:</b> "A FatecStore cresceu rápido, mas a diretoria não conseguia responder perguntas básicas: <i>quais produtos dão margem? por que faltam produtos no fim do ano? quem são os melhores clientes?</i> Cada área olhava uma planilha diferente — não havia uma fonte única da verdade. Nosso objetivo foi resolver isso."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 3 — Arquitetura de dados <span class="tag">1,5 min</span></h3>
+    <p class="show"><b>Mostrar:</b> diagrama Medallion (source → bronze → silver → gold → Power BI).</p>
+    <div class="say"><b>Falar:</b> "Construímos uma arquitetura <b>Medallion</b> no <b>Azure SQL Database</b>. Os dados saem do sistema transacional e passam por três camadas: <b>Bronze</b> (cópia crua), <b>Silver</b> (limpeza e padronização) e <b>Gold</b> (o modelo estrela, pronto para análise). Todo o ETL é feito por <b>stored procedures</b>, orquestradas por uma procedure principal."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 4 — Modelo dimensional <span class="tag">1,5 min</span></h3>
+    <p class="show"><b>Mostrar:</b> o diagrama dimensional (star schema).</p>
+    <div class="say"><b>Falar:</b> "O coração do projeto é este <b>Star Schema</b>: a tabela <b>fato de vendas</b> no centro, com o grão de item de pedido, cercada por seis dimensões — data, cliente, produto, canal, forma de pagamento e promoção. Usamos <b>surrogate keys</b>, conforme o enunciado recomenda, para desacoplar o modelo analítico das chaves de origem e ganhar performance."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 5 — Dashboard: Visão Geral <span class="tag">1,5 min</span></h3>
+    <p class="show"><b>Mostrar:</b> página 1 do Power BI.</p>
+    <div class="say"><b>Falar:</b> "Aqui temos os KPIs: <b>R$ 372 milhões</b> de receita, ticket médio de <b>R$ 23 mil</b>, margem de <b>36%</b>. A linha mostra a <b>sazonalidade</b> — picos claros em novembro e dezembro. As categorias seguem uma <b>curva ABC</b> (poucas concentram a receita), e os quatro canais de venda estão equilibrados."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 6 — Insight-estrela: Estoque × Sazonalidade <span class="tag">2 min — PONTO ALTO</span></h3>
+    <p class="show"><b>Mostrar:</b> página 2 (barras de venda + linha de estoque).</p>
+    <div class="say"><b>Falar (frase de efeito):</b> "Este é o nosso principal achado. As <b>barras</b> são as vendas; a <b>linha</b> é o estoque médio. Reparem: <b>todo fim de ano as vendas disparam, mas o estoque despenca</b> — temos <b>ruptura recorrente em novembro e dezembro</b>, justamente quando mais venderíamos. A recomendação é antecipar a reposição para a alta temporada, evitando vendas perdidas."</div>
+    <p class="show"><b>Dica:</b> clique em um mês de pico para mostrar a <b>interatividade</b> (o dashboard inteiro filtra) — impressiona.</p>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 7 — Clientes &amp; Regiões <span class="tag">1 min</span></h3>
+    <p class="show"><b>Mostrar:</b> página 3.</p>
+    <div class="say"><b>Falar:</b> "O <b>Sudeste</b> concentra a maior parte da receita. Os segmentos de cliente estão equilibrados, e identificamos os <b>10 clientes mais valiosos</b> — base para ações de relacionamento e fidelização."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 8 — Decisões técnicas <span class="tag">1 min</span></h3>
+    <p class="show"><b>Mostrar:</b> bullets das decisões.</p>
+    <div class="say"><b>Falar:</b> "Tecnicamente: <b>Azure SQL</b> na camada gratuita, arquitetura <b>medallion</b>, ETL em <b>stored procedures</b>, e dados simulados de forma <b>determinística</b> — todos do grupo rodam os scripts e obtêm os mesmos números. Inclusive validamos a qualidade dos dados pelo próprio dashboard e corrigimos uma distribuição enviesada que encontramos."</div>
+  </div>
+
+  <div class="slide">
+    <h3>Slide 9 — Encerramento <span class="tag">30s</span></h3>
+    <div class="say"><b>Falar:</b> "Em resumo, transformamos um banco transacional em um produto de BI que responde perguntas reais de negócio, do dado cru ao insight acionável. Obrigado — estamos abertos a perguntas."</div>
+  </div>
+
+  <h2>Perguntas prováveis do professor (e respostas)</h2>
+  <table>
+    <tr><th>Pergunta</th><th>Resposta curta</th></tr>
+    <tr><td>Por que SQL Server e não PostgreSQL?</td><td>É aceito pelo enunciado, é gratuito no Azure e tem integração nativa com o Power BI.</td></tr>
+    <tr><td>O que é uma surrogate key?</td><td>Uma chave artificial (<code>sk</code>) criada no data warehouse, separada da chave de negócio; dá performance, estabilidade e suporte a histórico.</td></tr>
+    <tr><td>O que é a arquitetura medallion?</td><td>Camadas Bronze (cru), Silver (limpo) e Gold (modelado) que organizam o dado da ingestão até o consumo.</td></tr>
+    <tr><td>Os dados são reais?</td><td>São simulados (permitido pelo desafio), mas com padrões realistas (sazonalidade, ruptura) e gerados de forma determinística.</td></tr>
+    <tr><td>Como a receita ignora cancelamentos?</td><td>A medida DAX filtra <code>status = "Concluído"</code>, excluindo cancelados e devolvidos.</td></tr>
+    <tr><td>Dá para rodar o ETL de novo sem quebrar?</td><td>Sim — os scripts são idempotentes (<code>TRUNCATE</code>/<code>DELETE</code> + <code>INSERT</code> e <code>CREATE OR ALTER</code>).</td></tr>
+    <tr><td>Qual foi o maior insight?</td><td>A ruptura de estoque recorrente em Nov/Dez, exatamente nos meses de maior venda.</td></tr>
+  </table>
+
+  <h2>Checklist final antes de apresentar</h2>
+  <ul>
+    <li>Ensaiar 1 vez cronometrando (ficar perto dos 10–12 min).</li>
+    <li>Abrir o arquivo <code>.PBIX</code> e deixar o diagrama dimensional à mão.</li>
+    <li>No insight de estoque, clicar num mês para mostrar a interatividade (cross-filter).</li>
+    <li>Falar de <strong>negócio</strong>, não só de tela — sempre conectar o gráfico a uma decisão.</li>
+    <li>Garantir que o banco Azure esteja "acordado" (a 1ª conexão do dia pode demorar ~1 min).</li>
+  </ul>
+
+  <p class="muted">FatecStore BI — Roteiro de Apresentação. Gerado para o Projeto Integrador da FATEC.</p>
+</body>
+</html>

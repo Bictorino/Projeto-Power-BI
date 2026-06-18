@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FatecStore BI — Tratamento e Filtragem de Dados</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2933; line-height: 1.55; font-size: 11pt; margin: 0;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .band { background: #00695c; color: #fff; padding: 22px 24px; border-radius: 6px; }
+  .band h1 { margin: 0; font-size: 21pt; }
+  .band p { margin: 6px 0 0; font-size: 11.5pt; color: #b2dfdb; }
+  h2 { color: #00796b; border-bottom: 2px solid #80cbc4; padding-bottom: 4px; margin-top: 24px; font-size: 15pt; }
+  h3 { color: #00695c; font-size: 12.5pt; margin-top: 14px; margin-bottom: 2px; }
+  p { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 9.5pt; }
+  th { background: #00796b; color: #fff; text-align: left; padding: 7px 9px; }
+  td { border: 1px solid #d7dde2; padding: 6px 9px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f1f8f7; }
+  .callout { background: #e0f2f1; border-left: 4px solid #26a69a; padding: 10px 14px; margin: 12px 0; border-radius: 4px; }
+  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 9.5pt; color: #004d40; }
+  pre { background: #f4faf9; border: 1px solid #cfe9e5; border-radius: 5px; padding: 9px 12px; font-family: Consolas, monospace;
+        font-size: 8.7pt; color: #10302b; white-space: pre-wrap; margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 3px 0; }
+  .ba { display: flex; gap: 10px; margin: 8px 0; }
+  .ba > div { flex: 1; border: 1px solid #d7dde2; border-radius: 5px; padding: 8px 11px; font-size: 9.3pt; }
+  .before { background: #fff3e0; border-left: 4px solid #fb8c00; }
+  .after  { background: #e8f5e9; border-left: 4px solid #43a047; }
+  .ba b { display:block; margin-bottom: 3px; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .5px; }
+  .before b { color: #e65100; } .after b { color: #2e7d32; }
+  .say { background: #fff8e1; border-left: 3px solid #ffb300; padding: 7px 11px; margin: 6px 0; border-radius: 3px; }
+  .muted { color: #6b7785; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+  <div class="band">
+    <h1>Tratamento e Filtragem de Dados</h1>
+    <p>Camadas Bronze → Silver → Gold • FatecStore BI • Projeto Integrador FATEC</p>
+  </div>
+
+  <h2>Por que o Power BI mostra apenas o Gold?</h2>
+  <p>Uma ferramenta de BI consome a <strong>camada final e curada</strong> dos dados — no nosso caso, o schema <code>gold</code>
+  (o Star Schema). Todo o <strong>tratamento e filtragem</strong> acontece <strong>antes</strong>, dentro do banco de dados,
+  nas camadas <strong>Bronze</strong> e <strong>Silver</strong>. Por isso esse trabalho não aparece no dashboard — ele é o
+  <strong>"motor" por trás</strong>. Este documento detalha esse processo e mostra <strong>como demonstrá-lo</strong> na apresentação.</p>
+
+  <h2>A jornada do dado</h2>
+  <pre>SOURCE  ->  BRONZE  ->  SILVER  ->  GOLD  ->  Power BI
+(origem)   (cópia crua) (LIMPEZA e   (modelo     (só lê o
+           + metadados)  PADRONIZAÇÃO) estrela)    Gold)
+                              ^
+                        é AQUI que mora
+                        a "filtragem"</pre>
+
+  <h2>Camada 1 — Source → Bronze (Ingestão)</h2>
+  <p>O Bronze é uma <strong>cópia fiel (1:1)</strong> da origem, sem nenhuma alteração de conteúdo. Apenas adicionamos
+  <strong>metadados de rastreio</strong> (<code>_ingestao_em</code>, <code>_fonte</code>). O objetivo é ter o dado "como ele chegou",
+  para auditoria e reprocessamento.</p>
+  <pre>SELECT *, SYSDATETIME() AS _ingestao_em, 'source.clientes' AS _fonte
+INTO bronze.clientes FROM source.clientes;</pre>
+
+  <h2>Camada 2 — Bronze → Silver (a Filtragem / Limpeza)</h2>
+  <p>É o coração do tratamento. Aqui o dado cru vira dado <strong>confiável</strong>. Aplicamos 5 tipos de transformação:</p>
+
+  <h3>2.1 Padronização de texto</h3>
+  <p>Remoção de espaços (<code>TRIM</code>) e uniformização de maiúsculas/minúsculas (<code>UPPER</code>/<code>LOWER</code>).</p>
+  <div class="ba">
+    <div class="before"><b>Bronze (cru)</b>nome: "&nbsp;&nbsp;&nbsp;Cliente 3&nbsp;&nbsp;&nbsp;"<br>email: "CLIENTE6@EMAIL.COM"</div>
+    <div class="after"><b>Silver (limpo)</b>nome: "Cliente 3"<br>email: "cliente6@email.com"</div>
+  </div>
+  <pre>LTRIM(RTRIM(nome_cliente)) AS nome_cliente,
+LOWER(LTRIM(RTRIM(email)))  AS email,
+UPPER(estado)               AS estado</pre>
+
+  <h3>2.2 Tratamento de valores nulos</h3>
+  <p>Campos opcionais nulos recebem um valor padrão, evitando "buracos" nas análises.</p>
+  <div class="ba">
+    <div class="before"><b>Bronze</b>regiao: NULL<br>id_promocao: NULL</div>
+    <div class="after"><b>Silver</b>regiao: "Não informado"<br>id_promocao: -1 (→ "Sem promoção" no Gold)</div>
+  </div>
+  <pre>COALESCE(NULLIF(LTRIM(RTRIM(regiao)),''), 'Não informado') AS regiao,
+COALESCE(id_promocao, -1) AS id_promocao</pre>
+
+  <h3>2.3 Enriquecimento (de-para: ID → nome)</h3>
+  <p>Trocamos chaves técnicas por descrições legíveis, fazendo <code>JOIN</code> com as tabelas de apoio.</p>
+  <div class="ba">
+    <div class="before"><b>Bronze.produtos</b>id_categoria: 5<br>id_fornecedor: 3</div>
+    <div class="after"><b>Silver.produtos</b>categoria: "Moda Feminina"<br>fornecedor: "ModaViva"</div>
+  </div>
+  <pre>LEFT JOIN bronze.categorias   c ON c.id_categoria  = p.id_categoria
+LEFT JOIN bronze.fornecedores f ON f.id_fornecedor = p.id_fornecedor</pre>
+
+  <h3>2.4 Cálculo de métricas de negócio</h3>
+  <p>Geramos colunas que não existiam na origem, mas que o negócio precisa.</p>
+  <div class="ba">
+    <div class="before"><b>Bronze.itens_pedido</b>quantidade: 3 · preço: 200 · desconto: 0</div>
+    <div class="after"><b>Silver.itens_pedido</b>valor_bruto: 600 · valor_liquido: 600<br>(+ margem_unitaria nos produtos)</div>
+  </div>
+  <pre>CAST(quantidade * preco_unitario AS DECIMAL(14,2))            AS valor_bruto,
+CAST(quantidade * preco_unitario - desconto AS DECIMAL(14,2)) AS valor_liquido,
+CAST(preco_venda - preco_custo AS DECIMAL(10,2))             AS margem_unitaria</pre>
+
+  <h3>2.5 Deduplicação (defensivo)</h3>
+  <p>Garantia contra registros duplicados, usando <code>ROW_NUMBER()</code> por chave de negócio (mantém só a 1ª ocorrência).</p>
+  <pre>ROW_NUMBER() OVER (PARTITION BY id_item ORDER BY id_item) AS rn  ...  WHERE rn = 1</pre>
+
+  <h2>Camada 3 — Silver → Gold (Modelagem Dimensional)</h2>
+  <p>O dado limpo é organizado no <strong>modelo estrela</strong>, pronto para o BI:</p>
+  <ul>
+    <li><strong>Surrogate Keys</strong> (<code>sk_*</code> via <code>IDENTITY</code>): cada dimensão ganha uma chave artificial, separada da chave de negócio.</li>
+    <li><strong>Dimensão de data</strong> gerada (calendário completo com ano, trimestre, mês, dia da semana, fim de semana).</li>
+    <li><strong>Membro "Sem promoção"</strong> (<code>sk = -1</code>) para que pedidos sem promoção não sumam nos joins.</li>
+    <li><strong>Fatos:</strong> as SKs são resolvidas por <code>JOIN</code>, e calculamos <code>custo_total</code> e <code>margem</code>. Grão definido: 1 linha por item de pedido (vendas) / por produto × mês (estoque).</li>
+  </ul>
+
+  <h2>Resumo: o que cada campo recebe</h2>
+  <table>
+    <tr><th>Campo / situação</th><th>Tratamento</th><th>Camada</th></tr>
+    <tr><td>nome, e-mail, estado</td><td>TRIM, LOWER, UPPER</td><td>Silver</td></tr>
+    <tr><td>região / segmento nulos</td><td>COALESCE → "Não informado"</td><td>Silver</td></tr>
+    <tr><td>pedido sem promoção (NULL)</td><td>COALESCE → -1 → "Sem promoção"</td><td>Silver → Gold</td></tr>
+    <tr><td>id_categoria / id_fornecedor</td><td>JOIN → nome descritivo</td><td>Silver</td></tr>
+    <tr><td>valor bruto/líquido, margem</td><td>Cálculo (colunas novas)</td><td>Silver</td></tr>
+    <tr><td>duplicatas</td><td>ROW_NUMBER → 1ª ocorrência</td><td>Silver</td></tr>
+    <tr><td>chave de negócio</td><td>Surrogate Key (IDENTITY)</td><td>Gold</td></tr>
+    <tr><td>vendas canceladas/devolvidas</td><td>Filtro <code>status = "Concluído"</code> (na receita)</td><td>Gold / DAX</td></tr>
+  </table>
+
+  <h2>Como DEMONSTRAR na apresentação</h2>
+  <p>Como o Power BI só mostra o Gold, a filtragem é demonstrada <strong>no DBeaver</strong>, rodando o script
+  <code>demonstracao_camadas.sql</code>. Ele mostra o mesmo dado <strong>atravessando as camadas</strong>:</p>
+  <ol>
+    <li><strong>Contagem por camada</strong> — prova que o pipeline rodou (Bronze → Silver → Gold).</li>
+    <li><strong>Padronização</strong> — o nome com espaços e o e-mail em maiúsculas no Bronze ficam limpos no Silver.</li>
+    <li><strong>Enriquecimento</strong> — o ID de categoria vira o nome "Moda Feminina".</li>
+    <li><strong>Cálculo</strong> — aparecem as colunas <code>valor_liquido</code> e <code>margem</code> que não existiam.</li>
+    <li><strong>Nulo</strong> — promoção <code>NULL</code> vira <code>-1</code> e depois "Sem promoção".</li>
+    <li><strong>Surrogate Key</strong> — a chave de negócio ganha a chave substituta no Gold.</li>
+  </ol>
+  <div class="say"><b>Frase de efeito:</b> "O dashboard mostra o resultado final, mas a engenharia está aqui no banco: o dado entra cru no Bronze, é limpo e padronizado no Silver — tratamos nulos, padronizamos textos, calculamos métricas e enriquecemos com nomes — e só então é modelado no Gold para o Power BI consumir."</div>
+
+  <div class="callout"><strong>Dica de roteiro:</strong> deixe o DBeaver aberto numa segunda tela/aba. Depois de mostrar o dashboard (Gold), abra o <code>demonstracao_camadas.sql</code> e rode os blocos 1 a 6 — isso prova, na prática, todo o trabalho de ETL que sustenta os números.</div>
+
+  <h2>Relação com o checklist e os critérios</h2>
+  <p>Este processo é a evidência concreta do critério <strong>ETL (20%)</strong> e da exigência de <strong>qualidade de dados</strong>
+  (tratamento de nulos e padronização). As três camadas Bronze/Silver/Gold citadas no enunciado estão implementadas e são auditáveis
+  pelo script de demonstração.</p>
+
+  <p class="muted">FatecStore BI — Tratamento e Filtragem de Dados. Gerado para o Projeto Integrador da FATEC.</p>
+</body>
+</html>

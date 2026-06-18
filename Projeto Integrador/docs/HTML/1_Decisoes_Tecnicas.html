@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FatecStore BI — Decisões Técnicas</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2933; line-height: 1.55; font-size: 11pt; margin: 0;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .band { background: #1b5e20; color: #fff; padding: 22px 24px; border-radius: 6px; }
+  .band h1 { margin: 0; font-size: 22pt; }
+  .band p { margin: 6px 0 0; font-size: 11.5pt; color: #c8e6c9; }
+  h2 { color: #2e7d32; border-bottom: 2px solid #a5d6a7; padding-bottom: 4px; margin-top: 24px; font-size: 15pt; }
+  h3 { color: #33691e; font-size: 12.5pt; margin-bottom: 2px; margin-top: 16px; }
+  p { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 10pt; }
+  th { background: #2e7d32; color: #fff; text-align: left; padding: 7px 9px; }
+  td { border: 1px solid #d7dde2; padding: 6px 9px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f3f8f3; }
+  .callout { background: #f1f8e9; border-left: 4px solid #7cb342; padding: 10px 14px; margin: 12px 0; border-radius: 4px; }
+  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 9.5pt; color: #0b3d0b; }
+  ul { margin: 6px 0 6px 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  .muted { color: #6b7785; font-size: 9.5pt; }
+  .why { font-style: italic; color: #37474f; }
+</style>
+</head>
+<body>
+  <div class="band">
+    <h1>FatecStore — Decisões Técnicas</h1>
+    <p>Projeto Integrador • Desafio Business Intelligence • FATEC</p>
+  </div>
+
+  <p>Este documento reúne as <strong>decisões técnicas</strong> tomadas na construção do projeto de BI
+  <strong>FatecStore</strong> e a <strong>justificativa</strong> de cada uma, alinhadas aos critérios de avaliação do
+  desafio: <strong>Modelagem (30%)</strong>, <strong>ETL (20%)</strong> e <strong>Insights (50%)</strong>.</p>
+
+  <h2>Resumo das decisões</h2>
+  <table>
+    <tr><th>Camada</th><th>Decisão</th><th>Tecnologia</th></tr>
+    <tr><td>Domínio</td><td>Base nova: rede de varejo <em>omnichannel</em></td><td>FatecStore</td></tr>
+    <tr><td>Origem / Nuvem</td><td>Banco relacional gerenciado na nuvem</td><td>Azure SQL Database (Serverless)</td></tr>
+    <tr><td>Arquitetura</td><td>Medallion (Bronze / Silver / Gold)</td><td>Schemas no mesmo banco</td></tr>
+    <tr><td>Modelagem</td><td>Star Schema com Surrogate Keys</td><td>6 dimensões + 2 fatos</td></tr>
+    <tr><td>ETL</td><td>Stored Procedures</td><td>T-SQL</td></tr>
+    <tr><td>Dados</td><td>Simulados, determinísticos e idempotentes</td><td>SQL + HASHBYTES</td></tr>
+    <tr><td>Cliente SQL</td><td>Execução e administração</td><td>DBeaver</td></tr>
+    <tr><td>Visualização</td><td>Dashboard + medidas analíticas</td><td>Power BI Desktop + DAX</td></tr>
+  </table>
+
+  <h2>1. Domínio de negócio — FatecStore</h2>
+  <p><strong>Decisão:</strong> criar uma base nova (varejo omnichannel: loja física, e-commerce, app e marketplace) em vez de usar os exemplos prontos.</p>
+  <p class="why"><strong>Por quê:</strong> é um domínio universalmente compreendido e rico em insights (sazonalidade, mix de produtos, canais, perfil de clientes). Casa perfeitamente com o exemplo citado no enunciado — <em>"como a sazonalidade afeta nosso estoque?"</em> — permitindo um storytelling de negócio claro e convincente.</p>
+
+  <h2>2. Banco de dados e nuvem — Azure SQL Database</h2>
+  <p><strong>Decisão:</strong> Azure SQL Database (motor SQL Server), no tier <em>Serverless</em> dentro da oferta gratuita.</p>
+  <p class="why"><strong>Por quê:</strong></p>
+  <ul>
+    <li>O enunciado aceita <strong>SQL Server</strong> como origem.</li>
+    <li><strong>Oferta gratuita vitalícia</strong> — não consome o crédito de estudante e não há risco de fatura surpresa.</li>
+    <li><strong>Integração nativa com o Power BI</strong> (ambos Microsoft): conector direto, sem instalar drivers extras.</li>
+    <li>O modo <em>Serverless</em> pausa sozinho quando ocioso, economizando recursos.</li>
+  </ul>
+  <div class="callout">Inicialmente avaliamos PostgreSQL; migramos para o Azure SQL pela gratuidade e pela integração mais simples com o Power BI. A arquitetura permaneceu idêntica.</div>
+
+  <h2>3. Arquitetura — Medallion (Bronze / Silver / Gold)</h2>
+  <p><strong>Decisão:</strong> implementar as três camadas como <strong>schemas</strong> (<code>source</code>, <code>bronze</code>, <code>silver</code>, <code>gold</code>) dentro de um único banco.</p>
+  <p class="why"><strong>Por quê:</strong> é o padrão de mercado (lakehouse/Databricks) adaptado a um banco relacional. Separa claramente as responsabilidades (ingestão → limpeza → modelagem), é simples de operar e explicar, e não gera custo de múltiplos serviços.</p>
+  <table>
+    <tr><th>Camada</th><th>Conteúdo</th></tr>
+    <tr><td><strong>source</strong></td><td>Sistema transacional (OLTP) simulado — clientes, produtos, pedidos, itens, estoque…</td></tr>
+    <tr><td><strong>bronze</strong></td><td>Cópia fiel da origem (1:1) + metadados (<code>_ingestao_em</code>, <code>_fonte</code>).</td></tr>
+    <tr><td><strong>silver</strong></td><td>Dados limpos: nulos tratados, nomes padronizados, deduplicação, valores calculados.</td></tr>
+    <tr><td><strong>gold</strong></td><td>Star Schema pronto para consumo no Power BI.</td></tr>
+  </table>
+
+  <h2>4. Modelagem dimensional — Star Schema + Surrogate Keys</h2>
+  <p><strong>Decisão:</strong> modelo estrela com <strong>6 dimensões</strong> e <strong>2 fatos</strong>; todas as dimensões com <strong>Surrogate Keys</strong> (<code>sk_*</code>) geradas por <code>IDENTITY</code>.</p>
+  <p class="why"><strong>Por quê:</strong> o enunciado <strong>exige</strong> Star Schema e <strong>recomenda</strong> Surrogate Keys. As SKs desacoplam o modelo analítico das chaves de negócio, garantindo performance de join, estabilidade e suporte a histórico.</p>
+  <ul>
+    <li><strong>Grãos definidos:</strong> <code>fato_vendas</code> = 1 linha por item de pedido; <code>fato_estoque</code> = 1 linha por produto × mês.</li>
+    <li><strong>Membro "Sem promoção"</strong> (<code>sk = -1</code>) na dimensão de promoção, para tratar pedidos sem promoção sem perder linhas no join.</li>
+  </ul>
+
+  <h2>5. ETL — Stored Procedures (T-SQL)</h2>
+  <p><strong>Decisão:</strong> ETL em stored procedures — <code>sp_load_bronze</code>, <code>sp_load_silver</code>, <code>sp_load_dimensoes</code>, <code>sp_load_fatos</code> — orquestradas por <code>sp_run_etl</code>.</p>
+  <p class="why"><strong>Por quê:</strong> o enunciado lista <em>Stored Procedure</em> como opção de ETL. Mantém toda a lógica dentro do banco (uma só tecnologia), é fácil de versionar e reexecutar, e está alinhado ao foco em SQL do grupo.</p>
+
+  <h2>6. Geração de dados — simulada, determinística e idempotente</h2>
+  <p><strong>Decisão:</strong> dados 100% simulados por SQL, <strong>determinísticos</strong> (mesmo resultado em qualquer máquina) e <strong>idempotentes</strong> (reexecutar não duplica nem quebra).</p>
+  <p class="why"><strong>Por quê:</strong> o enunciado permite base simulada. O determinismo garante que <strong>todos os integrantes do grupo obtenham números idênticos</strong>; a idempotência permite rodar os scripts quantas vezes for preciso com segurança.</p>
+  <div class="callout"><strong>Detalhe técnico:</strong> a aleatoriedade foi substituída por <code>HASHBYTES('MD5', chave)</code>, que gera uma distribuição uniforme e reprodutível. Isso corrigiu um viés de distribuição que a função <code>CHECKSUM</code> produzia em campos de baixa cardinalidade (ex.: canal de venda) — problema identificado e resolvido pela validação no próprio dashboard.</div>
+
+  <h2>7. Qualidade de dados</h2>
+  <ul>
+    <li><strong>Nulos:</strong> <code>COALESCE</code> → "Não informado".</li>
+    <li><strong>Padronização:</strong> <code>TRIM</code>, <code>UPPER</code>/<code>LOWER</code> em nomes, e-mails e siglas.</li>
+    <li><strong>Deduplicação:</strong> <code>ROW_NUMBER()</code> por chave de negócio.</li>
+    <li><strong>Regra de negócio:</strong> a receita considera apenas pedidos com status <code>"Concluído"</code> (exclui cancelados e devolvidos).</li>
+  </ul>
+
+  <h2>8. Visualização — Power BI + DAX</h2>
+  <p><strong>Decisão:</strong> Power BI Desktop, modelo importado do schema <code>gold</code>, com 11 medidas DAX.</p>
+  <p class="why"><strong>Por quê:</strong> exigência do enunciado (arquivo <code>.PBIX</code> com medidas DAX) e integração nativa com o Azure SQL.</p>
+
+  <h2>Atendimento aos critérios do desafio</h2>
+  <table>
+    <tr><th>Critério</th><th>Peso</th><th>Como foi atendido</th></tr>
+    <tr><td>Modelagem</td><td>30%</td><td>Star Schema com grãos bem definidos e Surrogate Keys em todas as dimensões.</td></tr>
+    <tr><td>ETL</td><td>20%</td><td>Arquitetura Medallion via stored procedures idempotentes e orquestradas.</td></tr>
+    <tr><td>Insights</td><td>50%</td><td>3 páginas: sazonalidade × estoque (ruptura), curva ABC de categorias, canais, segmento de clientes e top 10 clientes.</td></tr>
+  </table>
+
+  <p class="muted">FatecStore BI — Documento de Decisões Técnicas. Gerado para o Projeto Integrador da FATEC.</p>
+</body>
+</html>
